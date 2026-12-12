@@ -1,3 +1,5 @@
+// Temporary line-shift probe line 1
+// Temporary line-shift probe line 2
 // Compact demo report with 4 intentional layout & typography defects.
 // Run: typst-lens check examples/broken-report.typ
 #set page(width: 148mm, height: 170mm, margin: 12mm)
