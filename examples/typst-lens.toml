@@ -1,0 +1,42 @@
+# Example typst-lens.toml configuration
+# Place at your project root (or pass via --config).
+
+[project]
+ignore_system_fonts = false
+ignore_embedded_fonts = false
+offline = false
+font_paths = []
+# Font families whose "unknown font family" warnings are expected (case-insensitive)
+allow_missing_fonts = []
+
+[rules]
+"glyph/missing" = "error"
+
+[rules."layout/clipped-overflow"]
+severity = "error"
+tolerance_pt = 1.5
+
+[rules."layout/box-overflow"]
+severity = "error"
+tolerance_pt = 1.5
+math_tolerance_pt = 3.0
+
+[rules."layout/page-overflow"]
+severity = "error"
+tolerance_pt = 1.0
+# margin = "10mm"
+
+[rules."layout/text-overlap"]
+severity = "error"
+min_overlap_pt = 2.0
+min_vertical_ratio = 0.25
+
+[rules."a11y/contrast"]
+severity = "warn"
+min_ratio = 4.5
+min_large_ratio = 3.0
+check_raw = true
+
+[ignore]
+pages = []
+files = []

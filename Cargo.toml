@@ -1,0 +1,58 @@
+[package]
+name = "typst-lens"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+description = "Deterministic layout preflight linter for Typst documents"
+readme = "README.md"
+repository = "https://github.com/juvenile454/typst-lens"
+homepage = "https://github.com/juvenile454/typst-lens"
+keywords = ["typst", "linter", "preflight", "layout", "pdf"]
+categories = ["command-line-utilities", "development-tools", "text-processing"]
+exclude = [".github/", ".cargo/", "scripts/"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }.{ archive-format }"
+bin-dir = "{ name }-v{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "txz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[features]
+default = ["embedded-fonts"]
+embedded-fonts = ["typst-kit/embedded-fonts"]
+vendor-openssl = ["typst-kit/vendor-openssl"]
+
+[dependencies]
+typst = "=0.15.1"
+typst-layout = "=0.15.1"
+typst-kit = { version = "=0.15.1", features = [
+    "scan-fonts",
+    "system-files",
+    "system-packages",
+    "universe-packages",
+    "system-downloader",
+    "datetime",
+    "emit-diagnostics",
+] }
+codespan-reporting = "0.11"
+clap = { version = "4.6", features = ["derive", "env"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1.0"
+globset = "0.4"
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+tempfile = "3"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

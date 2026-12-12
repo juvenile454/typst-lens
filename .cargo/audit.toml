@@ -1,0 +1,9 @@
+[advisories]
+# RUSTSEC-2026-0194 and RUSTSEC-2026-0195: quick-xml 0.38.4 DoS advisories.
+# Transitive via typst =0.15.1 -> hayagriva 0.10.1 -> citationberg 0.7.0 (requires 0.38.x).
+# Re-evaluate immediately when upgrading Typst beyond 0.15.1.
+ignore = ["RUSTSEC-2026-0194", "RUSTSEC-2026-0195"]
+informational_warnings = ["unmaintained", "unsound"]
+
+[yanked]
+enabled = true

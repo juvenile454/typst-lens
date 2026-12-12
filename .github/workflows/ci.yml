@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Format & Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked
+
+  msrv:
+    name: MSRV (Rust 1.92.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.92.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo check --locked
+
+  security-audit:
+    name: Security Audit (cargo-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        with:
+          tool: cargo-audit
+      # Reads .cargo/audit.toml (documented ignores for RUSTSEC-2026-0194/0195).
+      - run: cargo audit
+
+  self-check:
+    name: Self-Check (notices, SARIF & action)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked
+
+      - name: Verify license and third-party notices
+        run: python3 scripts/verify-notices.py --dir . --require-openssl
+
+      - name: Verify examples/broken-report.typ SARIF output and exit code 1
+        shell: bash
+        run: |
+          set +e
+          target/debug/typst-lens check examples/broken-report.typ --ignore-system-fonts --offline --format sarif > out.sarif
+          code=$?
+          set -e
+          if [ "$code" -ne 1 ]; then
+            echo "Expected exit code 1, got $code"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+
+          data = json.load(open("out.sarif"))
+          assert data["version"] == "2.1.0", data["version"]
+          run = data["runs"][0]
+          assert run.get("columnKind") == "unicodeCodePoints", run.get("columnKind")
+          results = run["results"]
+          assert len(results) == 4, f"expected 4 results, got {len(results)}"
+          for r in results:
+              uri = r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+              assert uri == "examples/broken-report.typ", uri
+              assert "primaryLocationLineHash" not in r.get("partialFingerprints", {}), r["partialFingerprints"]
+          print("SARIF self-check passed:", len(results), "results")
+          PY
+
+      - name: Test composite action against the freshly built binary (clean fixture, expects exit 0)
+        uses: ./
+        with:
+          binary-path: target/debug/typst-lens
+          input: tests/fixtures/ok/01_business_report.typ
+          args: --ignore-system-fonts --offline
+          upload-sarif: "false"

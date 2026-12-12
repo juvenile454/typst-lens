@@ -1,0 +1,276 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Dry run without publishing: builds all targets, verifies archives, notices and the action.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            use_cross: true
+            features: "--features vendor-openssl"
+            archive: txz
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            use_cross: true
+            features: "--features vendor-openssl"
+            archive: txz
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            use_cross: false
+            features: ""
+            archive: txz
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            use_cross: false
+            features: ""
+            archive: txz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            use_cross: false
+            features: ""
+            archive: zip
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Derive version from Cargo.toml and verify tag (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+          RELEASE_TAG="v${VERSION}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "${RELEASE_TAG}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${VERSION} (expected ${RELEASE_TAG})." >&2
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
+          echo "RELEASE_TAG=${RELEASE_TAG}" >> "${GITHUB_ENV}"
+
+      - name: Derive version from Cargo.toml and verify tag (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $match = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+          if (-not $match) { throw "Could not read package version from Cargo.toml" }
+          $version = $match.Matches[0].Groups[1].Value
+          $releaseTag = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $releaseTag) {
+            throw "Tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version $version (expected $releaseTag)."
+          }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_TAG=$releaseTag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+
+      - name: Install cross
+        if: matrix.use_cross
+        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        with:
+          tool: cross
+
+      - name: Build release binary (cross)
+        if: matrix.use_cross
+        run: cross build --release --locked --target ${{ matrix.target }} ${{ matrix.features }}
+
+      - name: Build release binary (cargo)
+        if: ${{ !matrix.use_cross }}
+        run: cargo build --release --locked --target ${{ matrix.target }} ${{ matrix.features }}
+
+      - name: Verify static musl binary (no NEEDED entries)
+        if: endsWith(matrix.target, '-unknown-linux-musl')
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="target/${{ matrix.target }}/release/typst-lens"
+          file "${bin}"
+          readelf -d "${bin}" || true
+          needed="$(readelf -d "${bin}" 2>/dev/null | grep -c '(NEEDED)' || true)"
+          echo "NEEDED entries: ${needed}"
+          if [ "${needed}" != "0" ]; then
+            echo "Binary has dynamic library dependencies; expected a fully static musl build." >&2
+            exit 1
+          fi
+          if [ "${{ matrix.target }}" = "x86_64-unknown-linux-musl" ]; then
+            out="$(ldd "${bin}" 2>&1 || true)"
+            echo "${out}"
+            echo "${out}" | grep -qiE "not a dynamic executable|statically linked"
+          fi
+
+      - name: Package Unix archive (.tar.xz)
+        if: matrix.archive == 'txz'
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME="typst-lens-${RELEASE_TAG}-${{ matrix.target }}"
+          mkdir -p "dist/${NAME}"
+          cp "target/${{ matrix.target }}/release/typst-lens" "dist/${NAME}/"
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md README.md "dist/${NAME}/"
+          if [[ "${{ matrix.target }}" == *-linux-musl ]]; then
+            python3 scripts/verify-notices.py --dir "dist/${NAME}" --require-openssl
+          else
+            python3 scripts/verify-notices.py --dir "dist/${NAME}"
+          fi
+          tar -cJf "dist/${NAME}.tar.xz" -C dist "${NAME}"
+
+      - name: Package Windows archive (.zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $name = "typst-lens-$($env:RELEASE_TAG)-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/typst-lens.exe" "dist/$name/"
+          Copy-Item LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, README.md "dist/$name/"
+          python scripts/verify-notices.py --dir "dist/$name"
+          if ($LASTEXITCODE -ne 0) { throw "verify-notices.py failed" }
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.xz
+            dist/*.zip
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble & verify release bundle
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Derive version from Cargo.toml and verify tag
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${VERSION}." >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate and verify SHA256SUMS.txt
+        working-directory: artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(ls typst-lens-* | wc -l)"
+          if [ "${count}" -ne 5 ]; then
+            echo "Expected 5 release archives, found ${count}:" >&2
+            ls -l >&2
+            exit 1
+          fi
+          sha256sum typst-lens-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Extract changelog section
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          awk -v ver="${VERSION}" '
+            index($0, "## [" ver "]") == 1 { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > artifacts/release_notes.md
+          if ! grep -q '[^[:space:]]' artifacts/release_notes.md; then
+            echo "CHANGELOG.md has no non-empty section for version ${VERSION}." >&2
+            exit 1
+          fi
+          cat artifacts/release_notes.md
+
+      - name: Unpack Linux x86_64 archive and verify notices
+        id: unpack
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="typst-lens-v${VERSION}-x86_64-unknown-linux-musl"
+          SMOKE="${RUNNER_TEMP}/typst-lens-smoke"
+          rm -rf "${SMOKE}"
+          mkdir -p "${SMOKE}"
+          tar -xJf "artifacts/${NAME}.tar.xz" -C "${SMOKE}"
+          python3 scripts/verify-notices.py --dir "${SMOKE}/${NAME}" --require-openssl
+          echo "bin=${SMOKE}/${NAME}/typst-lens" >> "${GITHUB_OUTPUT}"
+
+      - name: Smoke check - broken example must exit 1
+        shell: bash
+        env:
+          LENS_BIN: ${{ steps.unpack.outputs.bin }}
+        run: |
+          set +e
+          "${LENS_BIN}" check examples/broken-report.typ --ignore-system-fonts --offline
+          code=$?
+          set -e
+          if [ "${code}" -ne 1 ]; then
+            echo "Expected exit code 1 on examples/broken-report.typ, got ${code}" >&2
+            exit 1
+          fi
+
+      - name: Smoke check - composite action with the packaged binary (clean fixture, expects exit 0)
+        uses: ./
+        with:
+          binary-path: ${{ steps.unpack.outputs.bin }}
+          input: tests/fixtures/ok/01_business_report.typ
+          args: --ignore-system-fonts --offline
+          upload-sarif: "false"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundle
+          path: artifacts/
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: assemble
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle
+          path: bundle
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          body_path: bundle/release_notes.md
+          files: |
+            bundle/typst-lens-*
+            bundle/SHA256SUMS.txt

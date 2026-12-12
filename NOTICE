@@ -1,0 +1,104 @@
+typst-lens
+Copyright 2026 Timo
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The complete third-party license texts, copyright notices and attributions
+are in THIRD_PARTY_NOTICES.md. That file is distributed together with LICENSE
+and this NOTICE in the source package, in the release .tar.xz / .zip archives
+and in the GitHub Action installation directory. For a single-binary install
+it is also available at
+https://github.com/juvenile454/typst-lens/blob/v0.1.0/THIRD_PARTY_NOTICES.md
+Keep THIRD_PARTY_NOTICES.md together with any typst-lens binary you
+redistribute.
+
+================================================================================
+Third-Party Components & Embedded Assets
+================================================================================
+
+1. Typst (`typst`, `typst-layout`, `typst-kit`, `typst-syntax`, `typst-assets`,
+   plus the other Typst crates in Cargo.lock), pinned to version 0.15.1
+   https://github.com/typst/typst
+   Licensed under the Apache License, Version 2.0.
+
+2. Embedded assets and fonts from `typst-assets` 0.15.1
+   The fonts below are embedded with the default `embedded-fonts` feature
+   (31 files). The full upstream NOTICE of `typst-assets` 0.15.1, including
+   every license text, is reproduced verbatim in THIRD_PARTY_NOTICES.md
+   (section 1).
+
+   * Libertinus Serif (`LibertinusSerif-*.otf`)
+     Copyright © 2012-2024 The Libertinus Project Authors,
+     with Reserved Font Name "Linux Libertine", "Biolinum", "STIX Fonts".
+     Licensed under the SIL Open Font License, Version 1.1.
+
+   * New Computer Modern (`NewCM*.otf`)
+     Licensed under the GUST Font License, Version 1.0, EXCEPT
+     `NewCM10-Regular.otf`. That file is licensed INSTEAD under the GNU
+     General Public License version 3 or later with Font Exception (FE) and
+     Distribution Exception (DE). It is not licensed under the GUST Font
+     License.
+
+   * DejaVu Sans Mono (`DejaVu*.ttf`)
+     Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.
+     Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved.
+     Licensed under the Bitstream Vera / Arev / DejaVu Font Licenses.
+
+   * Foxit fallback fonts (`Foxit*.pfb`, 14 files)
+     Copyright 2014 PDFium Authors. All rights reserved.
+     Licensed under the BSD 3-Clause License (the copyright notice,
+     conditions and disclaimer must be reproduced for binary distributions;
+     see THIRD_PARTY_NOTICES.md).
+
+   Further data bundled in `typst-assets` 0.15.1 (all builds):
+   * ICC profiles (`files/icc/*-v4.icc`): Creative Commons Zero v1.0 Universal.
+   * Data derived from the WHATWG HTML and Fetch standards: Creative Commons
+     Attribution 4.0 International, with BSD 3-Clause for portions
+     incorporated into source code. Copyright © WHATWG (Apple, Google,
+     Mozilla, Microsoft).
+   * Data derived from the W3C WAI-ARIA 1.1, Referrer Policy and MathML Core
+     specifications: W3C Document License.
+
+3. hayagriva 0.10.1 (reached through `typst-library`, `archive` feature)
+   https://github.com/typst/hayagriva
+   The code is licensed under MIT OR Apache-2.0. The 91 embedded CSL citation
+   styles and 64 CSL locales (`archive/styles/*.cbor`, `archive/locales/*.cbor`)
+   are licensed under the Creative Commons Attribution-ShareAlike 3.0
+   Unported license (CC BY-SA 3.0 Deed):
+   https://creativecommons.org/licenses/by-sa/3.0/
+   One of the 91 styles (`alphanumeric`) declares MIT OR Apache-2.0 instead.
+   The per-style authors, contributors and translators are stored in the
+   `info` map of each embedded file and are listed in THIRD_PARTY_NOTICES.md
+   (sections 2.3 and 2.4); the same data is available in the upstream
+   hayagriva repository.
+
+4. Other embedded data and linked libraries (full list generated from
+   Cargo.lock in THIRD_PARTY_NOTICES.md, section 4):
+   * `hypher` 0.1.8: hyphenation patterns derived from TeX patterns under
+     several licenses (LPPL, MPL, MIT, BSD-3 and others); the license headers
+     are reproduced in THIRD_PARTY_NOTICES.md.
+   * `two-face` 0.4.5 / `syntect` 5.3.0: Sublime syntax definitions and themes
+     for syntax highlighting, each with its own license (mostly MIT);
+     reproduced in THIRD_PARTY_NOTICES.md.
+   * `icu_*_data` and the `unicode-*` crates: Unicode License v3 data.
+   * `codespan-reporting` 0.11.1
+     https://github.com/brendanzab/codespan
+     Licensed under the Apache License, Version 2.0.
+   * `option-ext` 0.2.0 (transitive dependency via `typst-kit` -> `dirs` ->
+     `dirs-sys`)
+     https://github.com/soc/option-ext
+     Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0). Used
+     unmodified; the license text is in THIRD_PARTY_NOTICES.md.
+
+5. OpenSSL (`openssl-src` 300.6.1+3.6.3, i.e. OpenSSL 3.6.3)
+   https://www.openssl.org/
+   Compiled in and linked statically only when typst-lens is built with
+   `--features vendor-openssl` (used for the static Linux musl release
+   binaries). Licensed under the Apache License, Version 2.0; the text shipped
+   with `openssl-src` is reproduced in THIRD_PARTY_NOTICES.md (section 3).
+   Builds without that feature link the system OpenSSL dynamically and do not
+   redistribute it.
+
+All other Rust dependencies are permissively licensed (MIT, Apache-2.0, BSD,
+Zlib, Unlicense, Unicode, ...) except as listed above. Their license texts and
+copyright notices are in THIRD_PARTY_NOTICES.md.
