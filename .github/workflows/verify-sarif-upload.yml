@@ -1,0 +1,34 @@
+name: Verify SARIF Upload (Temporary PR Probe)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  verify-sarif:
+    name: Upload SARIF via Composite Action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked
+      - name: Run composite action with upload-sarif=true on broken demo (expects exit 1 after upload)
+        id: probe
+        continue-on-error: true
+        uses: ./
+        with:
+          binary-path: target/debug/typst-lens
+          input: examples/broken-report.typ
+          args: --ignore-system-fonts --offline
+          upload-sarif: "true"
+      - name: Confirm action exited non-zero after uploading SARIF
+        shell: bash
+        run: |
+          echo "probe outcome=${{ steps.probe.outcome }}"
+          test "${{ steps.probe.outcome }}" = "failure"
