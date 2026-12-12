@@ -237,10 +237,9 @@ fn parse_directive(comment_body: &str) -> Option<ParsedDirective<'_>> {
     let rest = comment_body.strip_prefix("typst-lens:")?.trim();
     let (kind, after_kw) = if let Some(r) = rest.strip_prefix("ignore-file") {
         (DirectiveKind::IgnoreFile, r.trim_start())
-    } else if let Some(r) = rest.strip_prefix("ignore") {
-        (DirectiveKind::IgnoreLine, r.trim_start())
     } else {
-        return None;
+        let r = rest.strip_prefix("ignore")?;
+        (DirectiveKind::IgnoreLine, r.trim_start())
     };
 
     let inside_brackets = after_kw.strip_prefix('[')?;
