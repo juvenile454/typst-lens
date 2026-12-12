@@ -39,8 +39,9 @@ When you check documents from pull requests of untrusted contributors (for examp
   `ulimit -v` or container limits around the command).
 - Pass `--offline` and pin a pre-populated `--package-cache-path` if you do not want documents
   to trigger package downloads.
-- Pin the action and release you use (`juvenile454/typst-lens@v0.1.0`, ideally by commit SHA)
-  and verify release archives against `SHA256SUMS.txt`.
+- Pin the [action](docs/automation.md#github-action) to a reviewed commit SHA and select
+  the binary release separately with `version`. Verify archives against `SHA256SUMS.txt`.
+  Set `upload-sarif: "false"` for a check that should not upload reports.
 
 ## Sensitive data in diagnostics
 
@@ -70,7 +71,7 @@ dependency `quick-xml 0.38.4`:
   `typst-lens` has been shown. Treat it as a possible denial of service on hostile input,
   which the isolation advice above already covers.
 - **Tracking:** both advisories are ignored with a written justification in
-  [`.cargo/audit.toml`](.cargo/audit.toml). The CI `security-audit` job runs `cargo audit` on
+  [`.cargo/audit.toml`](https://github.com/juvenile454/typst-lens/blob/main/.cargo/audit.toml). The CI `security-audit` job runs `cargo audit` on
   every push to `main`, every pull request, and weekly, so any *new* security vulnerability
   advisory fails the build (informational `unmaintained`, `unsound`, and `yanked` notices are
   logged as warnings).

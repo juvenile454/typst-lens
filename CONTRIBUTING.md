@@ -1,32 +1,69 @@
-# Contributing to `typst-lens`
+# Contributing to typst-lens
 
-Thank you for your interest in contributing to `typst-lens`!
+## Report a problem
 
-## Development Setup
+For a missed error or a false alarm, [open an issue](https://github.com/juvenile454/typst-lens/issues)
+with a minimal `.typ` file, the exact command, `typst-lens --version`, your platform and
+the expected and actual results. Include relevant fonts and config settings. Remove
+private text from the document **and** the diagnostics before sharing.
 
-- **Rust toolchain:** Rust `1.92` or newer (Edition 2024).
-- **Run checks locally:**
+For suspected vulnerabilities, use [private reporting](SECURITY.md#reporting-a-vulnerability)
+instead of opening an issue or a pull request.
 
-```bash
+## Run locally
+
+Use Rust 1.92 or newer with `rustfmt` and `clippy`. On Linux, install `pkg-config` and the
+OpenSSL development headers. From the repository root:
+
+```sh
+cargo run --locked -- check examples/fixed-report.typ --ignore-system-fonts --strict
+cargo run --locked -- check examples/broken-report.typ --ignore-system-fonts
+```
+
+The first command should pass. The second should exit `1` with **three errors and one
+warning**. The [quick start](README.md#quick-start) explains the difference.
+
+## Find the right module
+
+| Area | Start here |
+| --- | --- |
+| Commands and configuration | [CLI](src/cli.rs), [entry point](src/main.rs), [TOML and overrides](src/config.rs) |
+| Compilation and layout | [Pipeline](src/lib.rs), [files, packages and fonts](src/world.rs), [frame extraction](src/extract.rs) |
+| Rules and exceptions | [Page model](src/model.rs), [rule registry](src/rules/mod.rs), [comment parser](src/ignore.rs) |
+| Reports | [Dispatch](src/output/mod.rs), [terminal](src/output/pretty.rs), [JSON](src/output/json.rs), [SARIF](src/output/sarif.rs) |
+| Automation | [Composite action](action.yml), [CI](https://github.com/juvenile454/typst-lens/blob/main/.github/workflows/ci.yml), [release packaging](https://github.com/juvenile454/typst-lens/blob/main/.github/workflows/release.yml) |
+
+Keep the model, configuration, rules and output independent of Typst. Confine Typst
+APIs to the world, extraction and comment adapters and the orchestration in `lib.rs`
+and `main.rs`. This lets unit tests exercise the rules without compiling a document.
+
+## Change a rule
+
+1. Start with a failing case and a similar layout that **must not** be flagged. Add
+   unit tests beside the rule in `src/rules/`. Prefer skipping genuinely ambiguous
+   cases over guessing, for example when the background color is unknown.
+2. Add small documents under [ok](tests/fixtures/ok/) and [fail](tests/fixtures/fail/).
+   Use embedded fonts such as Libertinus Serif, New Computer Modern or DejaVu Sans Mono.
+   Extend [the corpus assertions](tests/corpus_regression.rs), then run
+   `cargo test --locked --test corpus_regression`. Check representative Typst Universe
+   templates before tightening a rule.
+3. Keep the registry, `STARTER_CONFIG` in `src/config.rs`, [sample TOML](examples/typst-lens.toml)
+   and [rule reference](docs/rules.md) consistent. Update the [configuration guide](docs/configuration.md)
+   and README when the user-facing behavior changes.
+4. Check [CLI contracts](tests/cli_contract.rs) and [inline ignores](tests/inline_ignore.rs)
+   as appropriate. The latter tests the README shadow example verbatim. Keep the two
+   [demo reports](examples/) aligned if you change the comparison image or its measurements.
+
+## Before opening a pull request
+
+```sh
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-## Architecture Guidelines
+For packaging or dependency changes, verify the notice bundle with
+`python3 scripts/verify-notices.py --dir . --require-openssl`.
 
-- **Strict Typst isolation:** Keep `typst`, `typst-layout`, and `typst-kit` usage confined to `src/world.rs` (world, fonts, packages), `src/extract.rs` (frame extraction), and the small AST comment walker in `src/ignore.rs`. The only other Typst imports are thin orchestration glue: `src/lib.rs` (invoking the compiler, `FontStore`/`PagedDocument` types, and the AST checks that feed the missing-font and text-loss safeguards) and `src/main.rs` (building the font store). `src/model.rs`, `src/rules/*`, `src/config.rs`, and `src/output/*` must stay 100% Typst-independent so rules remain unit-testable without compiling documents and future Typst minor upgrades stay localized.
-- **Zero-false-positive bias:** Before adding or tightening a rule, test it against the full `tests/fixtures/ok/` regression corpus and representative Typst Universe templates. If a case is ambiguous (for example, text over a gradient or complex curve), prefer skipping safely over emitting a false alarm.
-
-## Adding or Updating a Rule
-
-1. Add pure unit tests in `src/rules/<rule>.rs` covering both positive detection and counter-proof edge cases.
-2. Add or extend `.typ` fixtures under `tests/fixtures/ok/` and `tests/fixtures/fail/` using Typst's embedded fonts (`Libertinus Serif`, `New Computer Modern`, `DejaVu Sans Mono`) so CI runs deterministically on Linux, macOS, and Windows with `--ignore-system-fonts`.
-3. Update `tests/corpus_regression.rs` and document any new config options in `src/rules/mod.rs`, `src/config.rs` (`STARTER_CONFIG`), `examples/typst-lens.toml`, and `README.md`. The drop-shadow ignore example in `README.md` is verified byte-for-byte by `tests/inline_ignore.rs`; change both together.
-
-## Pull Requests
-
-- Report security-sensitive findings privately as described in [`SECURITY.md`](SECURITY.md), not in public issues or PRs.
-- Keep PRs focused and well-scoped.
-- Ensure `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --locked` all pass.
-- All code, comments, fixtures, tests, and commit messages should be in English.
+Keep the change focused. Explain the behavior before and after, list the checks you ran
+and use English for code, comments, fixtures, documentation and commit messages.

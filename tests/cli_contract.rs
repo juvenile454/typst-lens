@@ -825,6 +825,43 @@ fn contrast_metrics_declare_wcag21_without_apca() {
 }
 
 #[test]
+fn quick_start_reports_match_the_documented_before_and_after() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let args = ["--ignore-system-fonts", "--offline", "--format", "json"];
+    let mut before = vec!["check", "examples/broken-report.typ"];
+    before.extend(args);
+    let broken = run_in(Some(root), &before);
+    assert_eq!(broken.code, 1, "{}", broken.stderr);
+    let report = broken.json();
+    assert_eq!(report["summary"]["errors"], 3);
+    assert_eq!(report["summary"]["warnings"], 1);
+
+    // The README illustration and the JSON guide show this exact clipping case.
+    let clip = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["rule"] == "layout/clipped-overflow")
+        .expect("the first card should clip its last line");
+    assert_eq!(clip["location"]["line"], 22);
+    assert_eq!(clip["location"]["column"], 73);
+    assert_eq!(clip["metrics"]["overflow_pt"], 6.0);
+    assert_eq!(
+        clip["metrics"]["container_pt"],
+        serde_json::json!([170.0, 47.3])
+    );
+
+    let mut after = vec!["check", "examples/fixed-report.typ", "--strict"];
+    after.extend(args);
+    let fixed = run_in(Some(root), &after);
+    assert_eq!(fixed.code, 0, "{}\n{}", fixed.stderr, fixed.stdout);
+    let report = fixed.json();
+    assert_eq!(report["summary"]["checked_pages"], 1);
+    assert_eq!(report["summary"]["suppressed"], 0);
+    assert!(report["diagnostics"].as_array().unwrap().is_empty());
+}
+
+#[test]
 fn examples_broken_report_and_example_config_self_check() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let out = bin()
