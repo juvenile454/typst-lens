@@ -141,9 +141,10 @@ jobs:
 
 ### Use a release in another project
 
-**Requires the `v0.1.0` tag and release archives.** This example uploads results only
-on trusted pushes to `main`. Replace the input paths with your own. For a locked
-workflow, pin actions to reviewed commit SHAs and select the binary version explicitly.
+Uses the published `v0.1.0` release archives, verified against `SHA256SUMS.txt`. This
+example uploads results only on trusted pushes to `main`. Replace the input paths with
+your own. For a locked workflow, pin actions to reviewed commit SHAs and select the
+binary version explicitly.
 
 ```yaml
 name: Typst preflight

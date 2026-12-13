@@ -1,6 +1,7 @@
 # typst-lens
 
 [![CI on main](https://github.com/juvenile454/typst-lens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/juvenile454/typst-lens/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/typst-lens)](https://crates.io/crates/typst-lens)
 [![Typst 0.15.1](https://img.shields.io/badge/Typst-0.15.1-087E8B)](https://typst.app/)
 [![Rust 1.92 or newer](https://img.shields.io/badge/Rust-1.92%2B-99512E)](https://rust-lang.org/tools/install/)
 
@@ -21,17 +22,18 @@ Both reports compile, but the [original](examples/broken-report.typ#L22) hides
 
 ## Quick start
 
-Build from source with **Rust 1.92+**. On Linux, install `pkg-config` and the OpenSSL
-development headers first. Typst is built in; you do not need a separate Typst CLI.
+Install from [crates.io](https://crates.io/crates/typst-lens) with **Rust 1.92+** (on
+Linux, install `pkg-config` and the OpenSSL development headers first), or download a
+prebuilt binary from [GitHub Releases](https://github.com/juvenile454/typst-lens/releases/latest).
+Typst is built in; you do not need a separate Typst CLI.
 
 ```sh
-git clone https://github.com/juvenile454/typst-lens
-cd typst-lens
-cargo install --path . --locked
+cargo install typst-lens --locked
 ```
 
-Check your own file with `typst-lens check report.typ`, or try the two examples from
-the checkout. Run them separately: the first is **supposed to fail**.
+Check your own file with `typst-lens check report.typ`. To try the two bundled examples,
+clone this repository (`git clone https://github.com/juvenile454/typst-lens`) and run them
+separately from the checkout — the first is **supposed to fail**.
 
 ```sh
 typst-lens check examples/broken-report.typ --ignore-system-fonts
@@ -52,25 +54,35 @@ typst-lens check examples/fixed-report.typ --ignore-system-fonts --strict
 **Exit 0 · no findings.** The corrected report passes without disabling any rules.
 
 <details>
-<summary>Linux build alternative and release downloads</summary>
+<summary>Prebuilt binaries, cargo-binstall and source builds</summary>
 
-To build with vendored OpenSSL, use `cargo install --path . --locked --features vendor-openssl`.
-You need a C compiler, `make` and Perl.
+Download prebuilt archives from [GitHub Releases](https://github.com/juvenile454/typst-lens/releases)
+(`.tar.xz` for Linux musl and macOS, `.zip` for Windows), or install the matching release
+archive with [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall):
 
-For prebuilt binaries, check [GitHub Releases](https://github.com/juvenile454/typst-lens/releases).
-Use the source instructions above if the release is not available. The archive formats
-are `.tar.xz` for Linux (musl) and macOS, and `.zip` for Windows. Download the matching
-`SHA256SUMS.txt` and verify your archive before extracting it. With GNU coreutils, in
-a directory containing just the archive and checksum file, run:
+```sh
+cargo binstall typst-lens
+```
+
+When downloading manually, fetch the matching `SHA256SUMS.txt` and verify your archive
+before extracting it. With GNU coreutils, in a directory containing just the archive and
+checksum file, run:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
-The archive includes the binary, README and license notices. The examples, illustration
-and guides live in the [source repository](https://github.com/juvenile454/typst-lens).
-The source build does not require `typst-lens` on crates.io. The manifest also contains
-`cargo binstall` metadata, which requires published GitHub archives.
+To build from source with vendored OpenSSL (needs a C compiler, `make` and Perl):
+
+```sh
+cargo install typst-lens --locked --features vendor-openssl
+```
+
+To build from a local checkout instead, run `cargo install --path . --locked`.
+
+Each release archive includes the binary, README and license notices. The examples,
+illustration and guides live in the [source repository](https://github.com/juvenile454/typst-lens).
+API documentation is published on [docs.rs](https://docs.rs/typst-lens).
 
 </details>
 
